@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>Safer All-in-One Guard</title>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      width: 380px;
+      margin: 0;
+      padding: 14px;
+      font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;
+      background: #17181c;
+      color: #e8e8ea;
+    }
+    h1 { margin: 0; font-size: 15px; }
+    h2 { margin: 14px 0 6px; font-size: 12px; color: #9aa0a6; }
+    .row { display: flex; align-items: center; gap: 8px; }
+    .toggle { display: flex; align-items: center; gap: 8px; margin-top: 12px; cursor: pointer; }
+    .toggle input { width: 16px; height: 16px; }
+    .badge {
+      margin-left: auto;
+      padding: 2px 8px;
+      border-radius: 10px;
+      background: #2a2c31;
+      font-size: 11px;
+      color: #b9bdc4;
+    }
+    button {
+      flex: 1;
+      margin-top: 10px;
+      padding: 6px 8px;
+      border: 1px solid #3c3f45;
+      border-radius: 6px;
+      background: #24262b;
+      color: #e8e8ea;
+      cursor: pointer;
+      font: inherit;
+      font-size: 12px;
+    }
+    button:hover { background: #2e3137; }
+    .rules { color: #8ab4f8; font-size: 12px; }
+    #logs {
+      max-height: 240px;
+      overflow: auto;
+      border: 1px solid #303238;
+      border-radius: 6px;
+      background: #111216;
+    }
+    .log { padding: 6px 8px; border-bottom: 1px solid #24262b; }
+    .log:last-child { border-bottom: 0; }
+    .log .top { display: flex; justify-content: space-between; gap: 6px; }
+    .log .rule { color: #8ab4f8; }
+    .log .ok { color: #81c995; }
+    .log .err { color: #f28b82; }
+    .log .url {
+      margin-top: 2px;
+      font-size: 11px;
+      color: #9aa0a6;
+      word-break: break-all;
+    }
+    .empty { padding: 10px; color: #7a7f87; }
+  </style>
+  <script src="shared.js"></script>
+  <script src="popup.js" defer></script>
+</head>
+<body>
+  <div class="row">
+    <h1>Safer All-in-One Guard</h1>
+    <span class="badge" id="status">로딩 중…</span>
+  </div>
+
+  <label class="toggle">
+    <input type="checkbox" id="enabled">
+    <span>요청 가로채기 사용</span>
+  </label>
+
+  <div class="row">
+    <button id="reattach" type="button">탭 다시 연결</button>
+    <button id="clear" type="button">로그 비우기</button>
+    <button id="options" type="button">설정</button>
+  </div>
+
+  <h2>가로채는 요청</h2>
+  <div class="rules">7901 JSONP · 14315 POST API · 10039 환경정보 · html_safe.js</div>
+
+  <h2>최근 가로챈 요청</h2>
+  <div id="logs"><div class="empty">아직 없습니다.</div></div>
+</body>
+</html>

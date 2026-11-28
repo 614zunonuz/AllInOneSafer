@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Safer All-in-One Guard",
+  "version": "1.3.0",
+  "description": "All-in-one CDP replacement: localhost JSONP, 14315/10039 local API rules, and fixed html_safe.js. No page copy or capture restrictions.",
+  "permissions": [
+    "storage",
+    "debugger",
+    "webNavigation",
+    "tabs"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Safer All-in-One Guard",
+    "default_popup": "popup.html"
+  },
+  "options_page": "options.html"
+}

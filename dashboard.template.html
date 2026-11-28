@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>올인원 크로미움</title>
+<style>
+  :root { color-scheme: dark; --bg:#0f1115; --card:#191c23; --line:#2b303b; --fg:#e8eaf0; --muted:#9aa3b2; --accent:#6ee7b7; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:48px 24px; background:radial-gradient(900px 500px at 20% -10%, #1c2630 0%, var(--bg) 60%); color:var(--fg); font-family:"Segoe UI", "Malgun Gothic", system-ui, sans-serif; }
+  .wrap { max-width:900px; margin:0 auto; }
+  header { margin-bottom:32px; }
+  .brand { display:flex; align-items:center; gap:14px; }
+  .brand .mark { width:38px; height:38px; border-radius:11px; background:linear-gradient(135deg,#7dd3fc,#a78bfa); box-shadow:0 8px 24px #7dd3fc33; }
+  h1 { font-size:26px; margin:0; letter-spacing:-.4px; }
+  .sub { color:var(--muted); margin:10px 0 0; font-size:14px; }
+  .badge { display:inline-block; margin-top:16px; padding:6px 12px; border:1px solid var(--line); border-radius:999px; font-size:12px; color:var(--muted); background:#ffffff08; }
+  .badge b { color:var(--accent); font-weight:600; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:18px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:22px; }
+  .card.error { border-color:#7f3030; }
+  .card-head { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+  .card-head h2 { font-size:17px; margin:0; }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 4px #6ee7b722; }
+  .dot.bad { background:#f87171; box-shadow:0 0 0 4px #f8717122; }
+  .desc { color:var(--muted); font-size:13px; line-height:1.6; margin:0 0 14px; }
+  .meta { font-size:12px; color:var(--muted); }
+  code { background:#00000055; padding:2px 6px; border-radius:5px; font-size:11px; }
+  .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:18px; }
+  .btn { display:inline-block; text-decoration:none; font-size:13px; padding:8px 13px; border-radius:8px; background:var(--accent); color:#06251b; font-weight:600; }
+  .btn.ghost { background:#ffffff0d; color:var(--fg); border:1px solid var(--line); font-weight:400; }
+  .btn:hover { filter:brightness(1.08); }
+  footer { margin-top:34px; padding-top:18px; border-top:1px solid var(--line); color:var(--muted); font-size:12px; line-height:1.8; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><div class="mark"></div><h1>올인원 크로미움</h1></div>
+    <p class="sub">크로미움 + 2개 확장 프로그램이 함께 실행되었습니다. 아래 카드에서 각 확장의 설정을 바로 열 수 있습니다.</p>
+    <span class="badge">Chromium <b>__VERSION__</b> &nbsp;·&nbsp; 시작 __TIME__</span>
+  </header>
+
+  <div class="grid">
+__CARDS__
+  </div>
+
+  <footer>
+    • 상단에 <b>"디버거가 연결되었습니다"</b> 안내가 보이면 정상입니다. 두 확장이 요청을 가로채기 위해 CDP를 사용합니다.<br>
+    • <b>Safer Html5 Guard</b>는 <code>Safer JSONP Host</code> 핀 탭을 자동으로 유지합니다. 닫지 마세요.<br>
+    • 이 페이지는 <code>runtime\dashboard.html</code>이며, 실행할 때마다 최신 확장 ID로 다시 생성됩니다.
+  </footer>
+</div>
+</body>
+</html>

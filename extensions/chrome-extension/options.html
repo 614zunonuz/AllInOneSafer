@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Safer All-in-One Guard 설정</title>
+  <link rel="stylesheet" href="options.css">
+  <script src="shared.js"></script>
+  <script src="options.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>Safer All-in-One Guard</h1>
+    <p>로컬 JSONP, 로컬 API(14315/10039), 고정 스크립트 교체를 한 번에 처리합니다. 페이지의 복사·캡처는 차단하지 않습니다.</p>
+  </header>
+
+  <main>
+    <section>
+      <h2>공통</h2>
+      <label class="check"><input type="checkbox" data-setting="enabled"> 요청 가로채기 사용</label>
+      <p class="hint">끄면 모든 가로채기가 중지되고 로컬 네트워크 권한도 해제됩니다.</p>
+    </section>
+
+    <section>
+      <h2>Localhost JSONP 브리지 (7901)</h2>
+      <label class="check"><input type="checkbox" data-setting="jsonpEnabled"> <code>127.0.0.1:7901</code> / <code>localhost:7901</code> 직접 200 응답</label>
+      <label class="check"><input type="checkbox" data-setting="jsonpCompat"> 로컬 API 호환 응답 사용 (<code>ER:0</code> / <code>3000, 0, 5, 3040</code>)</label>
+      <label for="jsonpVal">val 값</label>
+      <input id="jsonpVal" type="text" data-setting="jsonpVal">
+      <label for="jsonpVer">ver 값</label>
+      <input id="jsonpVer" type="text" data-setting="jsonpVer">
+      <p class="hint">원본 형식: <code>callback({"val": "…", "ver": "…"})</code>. 호환 응답을 켜면 위 val/ver 대신 고정 값을 사용합니다.</p>
+    </section>
+
+    <section>
+      <h2>로컬 API 규칙 (local-api-interceptor)</h2>
+      <label class="check"><input type="checkbox" data-setting="localApiEnabled"> <code>14315</code> / <code>10039</code> 요청 가로채기</label>
+      <div class="grid">
+        <label class="check"><input type="checkbox" data-setting="api14315Enabled"> <code>14315</code> POST API</label>
+        <label class="check"><input type="checkbox" data-setting="api10039Enabled"> <code>10039</code> 환경정보 JSONP</label>
+      </div>
+      <p class="hint"><code>14315</code>: POST 본문의 <code>exfunc.fname</code>으로 <code>GetVersion</code>, <code>checkLicense</code>, <code>setEnvironment</code> 응답을 선택합니다. <code>10039</code>: <code>callback</code> 파라미터를 유지하는 환경정보 JSONP를 반환합니다.</p>
+    </section>
+
+    <section>
+      <h2>고정 스크립트 교체</h2>
+      <label class="check"><input type="checkbox" data-setting="htmlSafeEnabled"> <code>html_safe.js?v=0</code> 요청 교체</label>
+      <p><code>https://www.baeron.com/eduN/exam/js/html_safe.js?v=0</code> 요청을 확장에 포함된 <code>replacements/html_safe.js</code> 내용으로 HTTP 200 응답합니다.</p>
+      <p class="hint">교체할 JS를 수정한 뒤에는 <code>chrome://extensions</code>에서 확장을 새로고침하세요.</p>
+    </section>
+
+    <section>
+      <h2>연결 상태 / 최근 요청</h2>
+      <p id="bridgeStatus" class="hint">로딩 중…</p>
+      <ul id="logList"></ul>
+    </section>
+
+    <div class="actions">
+      <button id="save" type="button" class="primary">저장</button>
+      <button id="reset" type="button">기본값</button>
+      <button id="reattach" type="button">탭 다시 연결</button>
+      <button id="clearLog" type="button">로그 비우기</button>
+      <span id="status" role="status"></span>
+    </div>
+  </main>
+</body>
+</html>

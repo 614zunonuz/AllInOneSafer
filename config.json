@@ -1,0 +1,20 @@
+{
+  "chrome": {
+    "channel": "Stable",
+    "version": "latest"
+  },
+  "runtimeDir": "runtime",
+  "profileDir": "user-data",
+  "debugPort": 9333,
+  "createShortcut": true,
+  "openExtensionsPage": true,
+  "extraArgs": [],
+  "extensions": [
+    {
+      "name": "Safer All-in-One Guard",
+      "path": "extensions\\chrome-extension",
+      "options": "options.html",
+      "description": "localhost JSONP, 14315/10039 로컬 API 규칙, html_safe.js 교체를 하나로 통합"
+    }
+  ]
+}
