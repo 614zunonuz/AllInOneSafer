@@ -119,4 +119,3 @@ AllInOne/
 - `Safer All-in-One Guard`는 디버거 세션 유지를 위해 **`Safer JSONP Host`** 핀 탭을 자동으로 엽니다. 닫으면 다시 생성됩니다.
 - `user-data` 폴더에는 방문 기록/쿠키가 저장됩니다. 초기화하려면 크로미움을 종료한 뒤 해당 폴더를 삭제하세요.
 - 크로미움 업데이트는 `config.json`의 `version`을 `latest`로 두고 새 안정 버전이 배포된 뒤 `시작.bat`을 실행하면 자동으로 진행됩니다. 강제 재다운로드는 `AllInOne.ps1 -ForceDownload`를 사용하세요.
-- 이 도구는 본인이 관리하는 환경에서 개발/테스트/호환성 목적으로 사용하세요.
