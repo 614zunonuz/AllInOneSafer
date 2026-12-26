@@ -61,40 +61,87 @@ function Invoke-CdpCommand {
 }
 
 # ------------------------------------------------------------ version / download
+function Find-ChromiumSnapshotRevision {
+    param([int]$BranchPosition)
+
+    $listUrl = "https://storage.googleapis.com/chromium-browser-snapshots/?prefix=Win_x64/&marker=Win_x64/$BranchPosition/&max-keys=200"
+    $xml = Invoke-RestMethod -Uri $listUrl -TimeoutSec 60
+    $keys = @($xml.ListBucketResult.Contents | ForEach-Object { [string]$_.Key })
+    $best = $null
+    foreach ($key in $keys) {
+        if ($key -match '^Win_x64/(\d+)/chrome-win\.zip$') {
+            $rev = [int]$Matches[1]
+            if ($rev -ge $BranchPosition -and ($null -eq $best -or $rev -lt $best)) {
+                $best = $rev
+            }
+        }
+    }
+    return $best
+}
+
 function Get-DesiredChromium {
     param($Cfg)
 
     $requested = [string]$Cfg.chrome.version
+    $revision = $null
     if ($requested -and $requested -ne 'latest' -and $requested -ne 'auto') {
         Write-Info "지정 버전 사용: $requested"
-        $index = Invoke-RestMethod -Uri 'https://googlechromelabs.github.io/chrome-for-testing/known-good-versions-with-downloads.json' -TimeoutSec 60
-        $entry = $index.versions | Where-Object { $_.version -eq $requested } | Select-Object -First 1
-        if (-not $entry) { Fail "지정한 버전을 찾을 수 없습니다: $requested" }
+        if ($requested -match '^r?(\d+)$') {
+            $revision = $Matches[1]
+        }
+        else {
+            $enc = [Uri]::EscapeDataString($requested)
+            $info = Invoke-RestMethod -Uri "https://chromiumdash.appspot.com/fetch_version?version=$enc" -TimeoutSec 60
+            $pos = [int]$info.chromium_main_branch_position
+            if ($pos -le 0) { Fail "지정한 버전을 찾을 수 없습니다: $requested" }
+            $revision = Find-ChromiumSnapshotRevision -BranchPosition $pos
+            if (-not $revision) { Fail "지정한 버전($requested, branch pos $pos)에 해당하는 Chromium 스냅샷을 찾을 수 없습니다." }
+            Write-Info "지정 버전 $requested (branch pos $pos) -> Chromium r$revision"
+        }
     }
     else {
-        $index = Invoke-RestMethod -Uri 'https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json' -TimeoutSec 60
         $channel = [string]$Cfg.chrome.channel
-        if (-not $index.channels.PSObject.Properties[$channel]) { $channel = 'Stable' }
-        $entry = $index.channels.$channel
+        if (-not $channel) { $channel = 'Stable' }
+        if ($channel -ne 'snapshot' -and $channel -ne 'latest') {
+            try {
+                $enc = [Uri]::EscapeDataString($channel)
+                $releases = Invoke-RestMethod -Uri "https://chromiumdash.appspot.com/fetch_releases?channel=$enc&platform=Windows&num=1" -TimeoutSec 60
+                $entry = @($releases)[0]
+                $pos = [int]$entry.chromium_main_branch_position
+                if ($pos -gt 0) {
+                    $revision = Find-ChromiumSnapshotRevision -BranchPosition $pos
+                    if ($revision) {
+                        Write-Info "채널 $channel 기준 버전: $($entry.version) (branch pos $pos) -> Chromium r$revision"
+                    }
+                }
+            }
+            catch {
+                Write-Warn2 "채널 $channel 기준 버전 조회 실패 ($($_.Exception.Message)) — 최신 스냅샷(LAST_CHANGE)을 사용합니다."
+            }
+        }
+        if (-not $revision) {
+            $revision = ([string](Invoke-RestMethod -Uri 'https://storage.googleapis.com/chromium-browser-snapshots/Win_x64/LAST_CHANGE' -TimeoutSec 60)).Trim()
+            if ($revision -notmatch '^\d+$') { Fail "유효하지 않은 Chromium LAST_CHANGE 응답: $revision" }
+            Write-Info "최신 Chromium 스냅샷(LAST_CHANGE) 선택: r$revision"
+        }
     }
 
-    $download = $entry.downloads.chrome | Where-Object { $_.platform -eq 'win64' } | Select-Object -First 1
-    if (-not $download -or -not $download.url) { Fail 'win64 다운로드 URL을 찾을 수 없습니다.' }
-    return [pscustomobject]@{ Version = [string]$entry.version; Url = [string]$download.url }
+    $url = "https://storage.googleapis.com/chromium-browser-snapshots/Win_x64/$revision/chrome-win.zip"
+    return [pscustomobject]@{ Version = "r$revision"; Url = $url }
 }
 
 function Find-ChromeExe {
     param([string]$Directory, [string]$Version)
 
     if ($Version) {
-        $exact = Join-Path $Directory ("chrome-" + $Version)
+        $exact = Join-Path $Directory ("chromium-" + $Version)
         if (Test-Path $exact) {
             $hit = Get-ChildItem -Path $exact -Recurse -Filter 'chrome.exe' -File -ErrorAction SilentlyContinue | Select-Object -First 1
             if ($hit) { return $hit.FullName }
         }
     }
 
-    $folders = Get-ChildItem -Path $Directory -Directory -Filter 'chrome-*' -ErrorAction SilentlyContinue | Sort-Object Name -Descending
+    $folders = Get-ChildItem -Path $Directory -Directory -Filter 'chromium-*' -ErrorAction SilentlyContinue | Sort-Object Name -Descending
     foreach ($folder in $folders) {
         $hit = Get-ChildItem -Path $folder.FullName -Recurse -Filter 'chrome.exe' -File -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($hit) { return $hit.FullName }
@@ -111,8 +158,8 @@ function Install-Chromium {
         return $existing
     }
 
-    Write-Step "크로미움(Chrome for Testing) $($Desired.Version) 다운로드"
-    $zip = Join-Path $DownloadDir ("chrome-win64-" + $Desired.Version + ".zip")
+    Write-Step "크로미움(Chromium) $($Desired.Version) 다운로드"
+    $zip = Join-Path $DownloadDir ("chromium-win64-" + $Desired.Version + ".zip")
     if ((-not (Test-Path $zip)) -or $Force) {
         Write-Info $Desired.Url
         & curl.exe -fL --retry 3 --connect-timeout 20 --output $zip $Desired.Url
@@ -124,7 +171,7 @@ function Install-Chromium {
         Write-Info "캐시된 ZIP 사용: $zip"
     }
 
-    $dest = Join-Path $RuntimeDir ("chrome-" + $Desired.Version)
+    $dest = Join-Path $RuntimeDir ("chromium-" + $Desired.Version)
     if (Test-Path $dest) { Remove-Item -Path $dest -Recurse -Force }
     New-Item -ItemType Directory -Force -Path $dest | Out-Null
 

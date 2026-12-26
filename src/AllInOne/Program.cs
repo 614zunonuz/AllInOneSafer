@@ -23,8 +23,9 @@ internal static class Program
          "localhost JSONP, 14315/10039 로컬 API 규칙, html_safe.js 교체를 하나로 통합")
     ];
 
-    private const string CftBase = "https://googlechromelabs.github.io/chrome-for-testing/";
-    private const string StoreBase = "https://storage.googleapis.com/chrome-for-testing-public/";
+    private const string ChromiumDashBase = "https://chromiumdash.appspot.com/";
+    private const string SnapshotStoreBase = "https://storage.googleapis.com/chromium-browser-snapshots/";
+    private const string SnapshotPlatform = "Win_x64";
 
     private static string _dataDir = "";
     private static int _port = 9333;
@@ -294,8 +295,8 @@ internal static class Program
   --no-shortcut         바탕화면 바로가기 생성 안 함
   --port <번호>         CDP 디버깅 포트 (기본 9333)
   --data-dir <경로>     데이터/프로필 폴더 (기본: exe 위치)
-  --channel <이름>      Stable / Beta / Dev / Canary (기본 Stable)
-  --version <버전>      특정 Chrome for Testing 버전 고정
+  --channel <이름>      Stable / Beta / Dev / Canary / snapshot (기본 Stable)
+  --version <버전>      특정 Chromium 리비전(예: 1739871) 또는 버전 고정
   --list-resources      내장 리소스 목록 출력 (디버그용)
   --help                이 도움말
 ");
@@ -347,33 +348,96 @@ internal static class Program
 
     private static async Task<(string Version, string Url)> GetDesiredChromiumAsync()
     {
-        JsonNode? entry;
+        string revision;
         if (_version is not "latest" and not "auto")
         {
-            var doc = await GetJsonAsync(CftBase + "known-good-versions-with-downloads.json");
-            entry = doc?["versions"]?.AsArray().FirstOrDefault(v => (string?)v?["version"] == _version);
-            if (entry is null) Fail($"지정한 버전을 찾을 수 없습니다: {_version}");
+            if (_version.StartsWith('r') && _version.Length > 1 && _version[1..].All(char.IsDigit))
+            {
+                revision = _version[1..];
+            }
+            else if (_version.All(char.IsDigit))
+            {
+                revision = _version;
+            }
+            else
+            {
+                var doc = await GetJsonAsync($"{ChromiumDashBase}fetch_version?version={Uri.EscapeDataString(_version)}");
+                var pos = ((int?)doc["chromium_main_branch_position"]).GetValueOrDefault();
+                if (pos <= 0) Fail($"지정한 버전을 찾을 수 없습니다: {_version}");
+                revision = await FindSnapshotRevisionAsync(pos)
+                           ?? Fail2($"지정한 버전({_version}, branch pos {pos})에 해당하는 Chromium 스냅샷을 찾을 수 없습니다.");
+                Info($"지정 버전 {_version} (branch pos {pos}) -> Chromium r{revision}");
+            }
         }
         else
         {
-            var doc = await GetJsonAsync(CftBase + "last-known-good-versions-with-downloads.json");
-            var channels = doc?["channels"];
-            entry = channels?[_channel] ?? channels?["Stable"];
-            if (entry is null) Fail("버전 정보를 가져올 수 없습니다.");
+            string? resolved = null;
+            if (!string.Equals(_channel, "snapshot", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(_channel, "latest", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    var doc = await GetJsonAsync(
+                        $"{ChromiumDashBase}fetch_releases?channel={Uri.EscapeDataString(_channel)}&platform=Windows&num=1");
+                    var entry = (doc as JsonArray)?[0];
+                    var relVersion = (string?)entry?["version"];
+                    var pos = (int?)entry?["chromium_main_branch_position"];
+                    if (pos is > 0)
+                    {
+                        resolved = await FindSnapshotRevisionAsync(pos.Value);
+                        if (resolved is not null)
+                            Info($"채널 {_channel} 기준 버전: {relVersion} (branch pos {pos}) -> Chromium r{resolved}");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Warn($"채널 {_channel} 기준 버전 조회 실패 ({ex.Message}) — 최신 스냅샷(LAST_CHANGE)을 사용합니다.");
+                }
+            }
+
+            if (resolved is not null)
+            {
+                revision = resolved;
+            }
+            else
+            {
+                revision = (await Http.GetStringAsync($"{SnapshotStoreBase}{SnapshotPlatform}/LAST_CHANGE")).Trim();
+                if (string.IsNullOrEmpty(revision) || !revision.All(char.IsDigit))
+                    Fail($"유효하지 않은 Chromium LAST_CHANGE 응답: {revision}");
+                Info($"최신 Chromium 스냅샷(LAST_CHANGE) 선택: r{revision}");
+            }
         }
 
-        var version = (string?)entry!["version"] ?? Fail2("버전 번호가 없습니다.");
-        string? url = null;
-        foreach (var d in entry["downloads"]?["chrome"]?.AsArray() ?? [])
+        var url = $"{SnapshotStoreBase}{SnapshotPlatform}/{revision}/chrome-win.zip";
+        return ($"r{revision}", url);
+    }
+
+    private static async Task<string?> FindSnapshotRevisionAsync(int branchPosition)
+    {
+        var listUrl = $"{SnapshotStoreBase}?prefix={SnapshotPlatform}/&marker={SnapshotPlatform}/{branchPosition}/&max-keys=200";
+        var xml = await Http.GetStringAsync(listUrl);
+
+        var keyStartPrefix = $"<Key>{SnapshotPlatform}/";
+        const string keyEndSuffix = "/chrome-win.zip</Key>";
+        var best = int.MaxValue;
+        var idx = 0;
+
+        while ((idx = xml.IndexOf(keyStartPrefix, idx, StringComparison.Ordinal)) >= 0)
         {
-            if ((string?)d?["platform"] == "win64") { url = (string?)d?["url"]; break; }
+            var revStart = idx + keyStartPrefix.Length;
+            var keyClose = xml.IndexOf("</Key>", revStart, StringComparison.Ordinal);
+            if (keyClose < 0) break;
+            var endWithTag = keyClose + "</Key>".Length;
+            var key = xml[idx..endWithTag];
+            idx = endWithTag;
+
+            if (!key.EndsWith(keyEndSuffix, StringComparison.Ordinal)) continue;
+            var revText = key[keyStartPrefix.Length..^keyEndSuffix.Length];
+            if (int.TryParse(revText, out var rev) && rev >= branchPosition && rev < best)
+                best = rev;
         }
-        if (string.IsNullOrEmpty(url))
-        {
-            // 버전이 명시된 경우 URL 패턴으로 대체
-            url = $"{StoreBase}{version}/win64/chrome-win64.zip";
-        }
-        return (version, url);
+
+        return best == int.MaxValue ? null : best.ToString();
     }
 
     private static string Fail2(string message)
@@ -385,10 +449,10 @@ internal static class Program
     private static string? FindChromeExe(string runtimeDir, string version)
     {
         var candidates = new List<string>();
-        var exact = Path.Combine(runtimeDir, "chrome-" + version);
+        var exact = Path.Combine(runtimeDir, "chromium-" + version);
         if (Directory.Exists(exact)) candidates.Add(exact);
         if (Directory.Exists(runtimeDir))
-            candidates.AddRange(Directory.EnumerateDirectories(runtimeDir, "chrome-*")
+            candidates.AddRange(Directory.EnumerateDirectories(runtimeDir, "chromium-*")
                 .OrderByDescending(x => x, StringComparer.OrdinalIgnoreCase));
 
         foreach (var dir in candidates)
@@ -412,12 +476,12 @@ internal static class Program
             return existing;
         }
 
-        Step($"크로미움(Chrome for Testing) {version} 다운로드");
-        var zip = Path.Combine(downloadDir, $"chrome-win64-{version}.zip");
+        Step($"크로미움(Chromium) {version} 다운로드");
+        var zip = Path.Combine(downloadDir, $"chromium-win64-{version}.zip");
         if (_forceDownload || !File.Exists(zip)) await DownloadAsync(url, zip);
         else Info($"캐시된 ZIP 사용: {zip}");
 
-        var dest = Path.Combine(runtimeDir, "chrome-" + version);
+        var dest = Path.Combine(runtimeDir, "chromium-" + version);
         if (Directory.Exists(dest)) Directory.Delete(dest, true);
         Directory.CreateDirectory(dest);
 
