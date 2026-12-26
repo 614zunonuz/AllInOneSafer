@@ -1,6 +1,6 @@
 # 올인원 크로미움 (Chromium + 통합 확장 프로그램)
 
-크로미움(Chrome for Testing)을 **자동으로 다운로드·설치**하고, 아래 통합 확장 프로그램을 **압축해제된 확장으로 자동 로드**한 뒤 브라우저를 실행하는 원클릭 프로그램입니다.
+공식 크로미움(Chromium 스냅샷)을 **자동으로 다운로드·설치**하고, 아래 통합 확장 프로그램을 **압축해제된 확장으로 자동 로드**한 뒤 브라우저를 실행하는 원클릭 프로그램입니다.
 
 ## 단일 exe 버전 (권장)
 
@@ -24,8 +24,8 @@ AllInOne.exe --data-dir "D:\내폴더"
 | `--no-shortcut` | 바탕화면 바로가기 생성 안 함 |
 | `--port <번호>` | CDP 포트 (기본 9333) |
 | `--data-dir <경로>` | 데이터/프로필 폴더 (기본: exe 위치) |
-| `--channel <이름>` | Stable / Beta / Dev / Canary |
-| `--version <버전>` | 특정 Chrome for Testing 버전 고정 |
+| `--channel <이름>` | Stable / Beta / Dev / Canary / snapshot |
+| `--version <버전>` | 특정 Chromium 리비전(예: `1739871`) 또는 버전 고정 |
 
 exe 재빌드: `build-exe.bat` 을 실행합니다 (Native AOT, 필요 도구: .NET 10 SDK + Visual Studio Build Tools의 C++ 워크로드). C++ 도구가 없으면 다음 명령으로 자체 포함 단일 파일(약 70MB)을 만들 수 있습니다:
 
@@ -47,7 +47,7 @@ exe 재빌드: `build-exe.bat` 을 실행합니다 (Native AOT, 필요 도구: .
 | `설치.bat` | 브라우저 실행 없이 **다운로드/설치만** 수행 (바로가기 생성 포함) |
 | `AllInOne.ps1` | 실제 로직 (PowerShell 스크립트) |
 
-`시작.bat`을 더블클릭하면 됩니다. 첫 실행 시 약 180MB를 다운로드하므로 1~3분 정도 걸릴 수 있습니다. 이후 실행는 캐시된 크로미움을 그대로 사용합니다.
+`시작.bat`을 더블클릭하면 됩니다. 첫 실행 시 약 350~500MB를 다운로드하므로 몇 분 정도 걸릴 수 있습니다. 이후 실행는 캐시된 크로미움을 그대로 사용합니다.
 
 설치가 끝나면 바탕화면에 **올인원 크로미움** 바로가기가 만들어집니다(설정에서 끌 수 있음).
 
@@ -55,8 +55,8 @@ exe 재빌드: `build-exe.bat` 을 실행합니다 (Native AOT, 필요 도구: .
 
 Chrome 137 이상에서는 보안상 `--load-extension` 명령행 스위치가 무시됩니다. 따라서 이 프로그램은 공식적으로 지원되는 CDP 방식을 사용합니다.
 
-1. Chrome for Testing의 `last-known-good-versions-with-downloads.json`에서 안정 버전을 조회합니다.
-2. `runtime/downloads/`에 ZIP을 받아 `runtime/chrome-<버전>/`에 압축해제합니다.
+1. ChromiumDash에서 채널(기본 `Stable`)의 브랜치 위치를 조회한 뒤 공식 `chromium-browser-snapshots`(`Win_x64`)에서 가장 가까운 스냅샷을 선택합니다(조회 실패 시 `LAST_CHANGE`).
+2. `runtime/downloads/`에 `chrome-win.zip`을 받아 `runtime/chromium-<리비전>/`에 압축해제합니다.
 3. `user-data/`를 전용 프로필로 사용해 크로미움을 `--remote-debugging-port=9333`으로 실행합니다.
 4. CDP `Extensions.getExtensions`로 이미 설치된 확장을 확인하고, 없는 확장만 `Extensions.loadUnpacked`로 로드합니다.
 5. 확장 ID를 넣은 대시보드(`runtime/dashboard.html`)와 `chrome://extensions` 탭을 엽니다.
