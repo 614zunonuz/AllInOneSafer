@@ -16,9 +16,27 @@
   var REATTACH_KEY = SAFER_REATTACH_KEY;
 
   var HTML_SAFE_URL = 'https://www.baeron.com/eduN/exam/js/html_safe.js';
+  var HTML_SAFE_DEFAULT_RULE = {
+    assetPath: 'replacements/html_safe.js',
+    logRule: 'html_safe.js 교체'
+  };
+  var REPLACEMENT_RULES = [
+    {
+      filename: 'html_safe.js',
+      search: '?v=20210407',
+      assetPath: 'replacements/html_safe_20210407.js',
+      logRule: 'html_safe.js?v=20210407 교체'
+    },
+    {
+      filename: 'html_safe_html5.js',
+      search: '?v=20210409',
+      assetPath: 'replacements/html_safe_html5_20210409.js',
+      logRule: 'html_safe_html5.js?v=20210409 교체'
+    }
+  ];
   var attachedTabs = new Set();
   var cachedSettings = normalizeSettings();
-  var htmlSafeAsset = null;
+  var replacementAssets = Object.create(null);
   var lastReattachToken = null;
 
   var FETCH_PATTERNS = [
@@ -28,7 +46,9 @@
     { urlPattern: '*://localhost:14315/*', requestStage: 'Request' },
     { urlPattern: '*://127.0.0.1:10039/*', requestStage: 'Request' },
     { urlPattern: '*://localhost:10039/*', requestStage: 'Request' },
-    { urlPattern: HTML_SAFE_URL + '*', requestStage: 'Request' }
+    { urlPattern: HTML_SAFE_URL + '*', requestStage: 'Request' },
+    { urlPattern: '*html_safe.js*', requestStage: 'Request' },
+    { urlPattern: '*html_safe_html5.js*', requestStage: 'Request' }
   ];
 
   /* -------------------------------------------------------------- */
@@ -208,13 +228,42 @@
     return cachedSettings;
   }
 
-  async function loadReplacementAsset() {
+  async function loadAsset(assetPath) {
     try {
-      var response = await fetch(chrome.runtime.getURL('replacements/html_safe.js'));
-      if (response.ok) htmlSafeAsset = await response.text();
+      var response = await fetch(chrome.runtime.getURL(assetPath));
+      if (response.ok) {
+        replacementAssets[assetPath] = await response.text();
+        return replacementAssets[assetPath];
+      }
     } catch (error) {
-      htmlSafeAsset = null;
+      /* Leave asset unset so request can continue on failure. */
     }
+    return null;
+  }
+
+  async function loadReplacementAsset() {
+    var paths = [HTML_SAFE_DEFAULT_RULE.assetPath];
+    for (var i = 0; i < REPLACEMENT_RULES.length; i += 1) {
+      paths.push(REPLACEMENT_RULES[i].assetPath);
+    }
+    await Promise.all(paths.map(loadAsset));
+  }
+
+  function findReplacementRule(url) {
+    var u;
+    try {
+      u = new URL(url);
+    } catch (error) {
+      return url.indexOf(HTML_SAFE_URL) === 0 ? HTML_SAFE_DEFAULT_RULE : null;
+    }
+    var pathname = u.pathname || '';
+    var filename = pathname.slice(pathname.lastIndexOf('/') + 1);
+    for (var i = 0; i < REPLACEMENT_RULES.length; i += 1) {
+      var rule = REPLACEMENT_RULES[i];
+      if (filename === rule.filename && u.search === rule.search) return rule;
+    }
+    if (url.indexOf(HTML_SAFE_URL) === 0) return HTML_SAFE_DEFAULT_RULE;
+    return null;
   }
 
   async function setStatus() {
@@ -402,18 +451,19 @@
     await writeLog({ rule: result.id, url: request.url, status: 200 });
   }
 
-  async function fulfillReplacement(source, params) {
-    if (htmlSafeAsset === null) await loadReplacementAsset();
-    if (htmlSafeAsset === null) {
+  async function fulfillReplacement(source, params, rule) {
+    var body = replacementAssets[rule.assetPath];
+    if (body === undefined) body = await loadAsset(rule.assetPath);
+    if (body === null || body === undefined) {
       await continueRequest(source, params);
       return;
     }
 
     await fulfill(source, params, {
       contentType: 'application/javascript; charset=utf-8',
-      body: htmlSafeAsset
+      body: body
     });
-    await writeLog({ rule: 'html_safe.js 교체', url: params.request.url, status: 200 });
+    await writeLog({ rule: rule.logRule, url: params.request.url, status: 200 });
   }
 
   async function handleRequest(source, params) {
@@ -430,8 +480,9 @@
       return;
     }
 
-    if (url.indexOf(HTML_SAFE_URL) === 0) {
-      if (cachedSettings.htmlSafeEnabled) await fulfillReplacement(source, params);
+    var replacementRule = findReplacementRule(url);
+    if (replacementRule) {
+      if (cachedSettings.htmlSafeEnabled) await fulfillReplacement(source, params, replacementRule);
       else await continueRequest(source, params);
       return;
     }

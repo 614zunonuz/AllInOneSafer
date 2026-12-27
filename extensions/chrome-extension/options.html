@@ -44,8 +44,10 @@
 
     <section>
       <h2>고정 스크립트 교체</h2>
-      <label class="check"><input type="checkbox" data-setting="htmlSafeEnabled"> <code>html_safe.js?v=0</code> 요청 교체</label>
-      <p><code>https://www.baeron.com/eduN/exam/js/html_safe.js?v=0</code> 요청을 확장에 포함된 <code>replacements/html_safe.js</code> 내용으로 HTTP 200 응답합니다.</p>
+      <label class="check"><input type="checkbox" data-setting="htmlSafeEnabled"> <code>html_safe.js</code> / <code>html_safe_html5.js</code> 요청 교체</label>
+      <p><code>https://www.baeron.com/eduN/exam/js/html_safe.js?v=0</code> → <code>replacements/html_safe.js</code><br>
+      <code>html_safe.js?v=20210407</code> → <code>replacements/html_safe_20210407.js</code><br>
+      <code>html_safe_html5.js?v=20210409</code> → <code>replacements/html_safe_html5_20210409.js</code></p>
       <p class="hint">교체할 JS를 수정한 뒤에는 <code>chrome://extensions</code>에서 확장을 새로고침하세요.</p>
     </section>
 

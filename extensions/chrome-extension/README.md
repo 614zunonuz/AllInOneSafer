@@ -21,6 +21,8 @@
 | `127.0.0.1:14315` / `localhost:14315` | `POST /?TOKEN=...` | POST 본문의 `exfunc.fname` 기준: `GetVersion` → 버전 JSON(`kpmcnt`, `kpmsvc`, `secukitNX`), `checkLicense` → `Y`, `setEnvironment` → `true` |
 | `127.0.0.1:10039` / `localhost:10039` | `GET /?callback=...` | 환경정보 JSONP(`val`, `ret`, `ip`, `netname`, `pcname`, `hddid`, `ver`) |
 | `https://www.baeron.com/eduN/exam/js/html_safe.js?v=0` | `GET` | 확장에 포함된 `replacements/html_safe.js` 내용을 HTTP 200으로 반환 |
+| `*/html_safe.js?v=20210407` | `GET` | 확장에 포함된 `replacements/html_safe_20210407.js` 내용을 HTTP 200으로 반환 |
+| `*/html_safe_html5.js?v=20210409` | `GET` | 확장에 포함된 `replacements/html_safe_html5_20210409.js` 내용을 HTTP 200으로 반환 |
 
 `14315` 요청은 JSON 본문, form-urlencoded로 감싼 JSON, 파싱이 어려운 본문 속 `"fname"` 값까지 모두 처리합니다. 오래된 `GET /?TOKEN=Getversion` 형태도 지원합니다. 콜백 이름은 요청의 `callback` 파라미터를 그대로 사용합니다.
 
